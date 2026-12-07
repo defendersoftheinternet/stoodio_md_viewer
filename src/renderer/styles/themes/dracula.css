@@ -19,6 +19,35 @@
   --font-body: 'SF Mono', SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
   --font-size-base: 15px;
   --line-height-base: 1.5;
+
+  /* Document */
+  --heading-color: #ffffff;
+  --link-color: #8be9fd;
+  --inline-code-color: #ff79c6;
+  --code-block-bg: #21222c;
+  --code-block-border: #3a3c4e;
+  --code-bg: rgba(68, 71, 90, 0.7);
+  --quote-bar: #bd93f9;
+  --heading-rule: #44475a;
+  --selection-bg: rgba(189, 147, 249, 0.3);
+
+  /* Syntax */
+  --syn-comment: #6272a4;
+  --syn-keyword: #ff79c6;
+  --syn-string: #f1fa8c;
+  --syn-number: #bd93f9;
+  --syn-function: #50fa7b;
+  --syn-type: #8be9fd;
+  --syn-tag: #ff79c6;
+  --syn-property: #66d9ef;
+  --syn-punctuation: #f8f8f2;
+
+  /* Callouts */
+  --callout-note: #8be9fd;
+  --callout-tip: #50fa7b;
+  --callout-important: #bd93f9;
+  --callout-warning: #f1fa8c;
+  --callout-caution: #ff5555;
 }
 
 /* Font overrides */
@@ -39,60 +68,6 @@
 [data-theme="dracula"] .milkdown li {
   font-size: 15px !important;
   line-height: 1.5 !important;
-}
-
-/* Heading borders */
-[data-theme="dracula"] .milkdown h1,
-[data-theme="dracula"] .milkdown h2 {
-  border-bottom: 1px solid #44475a;
-}
-
-[data-theme="dracula"] .milkdown h6 {
-  color: #6272a4;
-}
-
-/* Links */
-[data-theme="dracula"] .milkdown a {
-  color: #8be9fd;
-}
-
-/* Blockquotes */
-[data-theme="dracula"] .milkdown blockquote {
-  border-left: 4px solid #bd93f9;
-  color: #bfbfbf;
-}
-
-/* Code */
-[data-theme="dracula"] .milkdown code {
-  background-color: #343746;
-  border: 1px solid #44475a;
-  color: #ff79c6;
-}
-
-[data-theme="dracula"] .milkdown pre,
-[data-theme="dracula"] .milkdown .md-fences {
-  background-color: #343746;
-  border: 1px solid #44475a;
-}
-
-/* Tables */
-[data-theme="dracula"] .milkdown table tr {
-  border: 1px solid #44475a;
-}
-
-[data-theme="dracula"] .milkdown table tr:nth-child(2n),
-[data-theme="dracula"] .milkdown thead {
-  background-color: #343746;
-}
-
-[data-theme="dracula"] .milkdown th,
-[data-theme="dracula"] .milkdown td {
-  border: 1px solid #44475a;
-}
-
-/* Horizontal rule */
-[data-theme="dracula"] .milkdown hr {
-  background-color: #44475a;
 }
 
 /* Dark theme border adjustments */

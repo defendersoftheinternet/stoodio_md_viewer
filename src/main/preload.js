@@ -19,6 +19,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onToggleSidebar: (callback) => ipcRenderer.on('toggle-sidebar', callback),
   onFind: (callback) => ipcRenderer.on('find', callback),
   onOpenSettings: (callback) => ipcRenderer.on('open-settings', callback),
+  onWordCountVisibility: (callback) => ipcRenderer.on('word-count-visibility', (event, visible) => callback(visible)),
+  setWordCountVisibility: (visible) => ipcRenderer.send('set-word-count-visibility', visible),
+  onFocusMode: (callback) => ipcRenderer.on('focus-mode', (event, enabled) => callback(enabled)),
+  setFocusMode: (enabled) => ipcRenderer.send('set-focus-mode', enabled),
+  onTypewriterMode: (callback) => ipcRenderer.on('typewriter-mode', (event, enabled) => callback(enabled)),
+  setTypewriterMode: (enabled) => ipcRenderer.send('set-typewriter-mode', enabled),
+  getAppSettings: () => ipcRenderer.invoke('get-app-settings'),
 
   // Clipboard operations
   onCopyAsMarkdown: (callback) => ipcRenderer.on('copy-as-markdown', callback),

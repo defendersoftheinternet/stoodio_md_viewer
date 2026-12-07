@@ -1,8 +1,11 @@
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell, nativeTheme, screen } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell, nativeTheme, screen, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
 const { SYSTEM_THEME, buildThemeMenuItems, resolveThemeId, getThemeBackground } = require('./themes');
+
+const RELEASES_URL = 'https://github.com/defendersoftheinternet/stoodio_md_viewer/releases';
+const LATEST_RELEASE_API = 'https://api.github.com/repos/defendersoftheinternet/stoodio_md_viewer/releases/latest';
 
 let mainWindow;
 let currentFilePath = null;
@@ -10,6 +13,9 @@ let activeTabName = null; // Display name for a not-yet-saved active tab
 let rootFolderPath = null; // Root folder for file tree (set on first file open)
 let isDocumentModified = false;
 let currentTheme = SYSTEM_THEME;
+let showWordCount = true;
+let focusMode = false;
+let typewriterMode = false;
 let allowWindowClose = false;
 let isCloseCheckPending = false;
 
@@ -22,6 +28,9 @@ function loadSettings() {
     if (fs.existsSync(settingsPath)) {
       const saved = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
       if (saved.theme) currentTheme = saved.theme;
+      if (typeof saved.showWordCount === 'boolean') showWordCount = saved.showWordCount;
+      if (typeof saved.focusMode === 'boolean') focusMode = saved.focusMode;
+      if (typeof saved.typewriterMode === 'boolean') typewriterMode = saved.typewriterMode;
     }
   } catch (err) {
     console.error('Failed to load settings:', err);
@@ -30,7 +39,12 @@ function loadSettings() {
 
 function saveSettings() {
   try {
-    fs.writeFileSync(settingsPath, JSON.stringify({ theme: currentTheme }, null, 2), 'utf-8');
+    fs.writeFileSync(settingsPath, JSON.stringify({
+      theme: currentTheme,
+      showWordCount,
+      focusMode,
+      typewriterMode
+    }, null, 2), 'utf-8');
   } catch (err) {
     console.error('Failed to save settings:', err);
   }
@@ -241,6 +255,9 @@ function createWindow() {
 
   // Handle pending file opens after window is ready
   mainWindow.webContents.on('did-finish-load', () => {
+    mainWindow?.webContents.send('word-count-visibility', showWordCount);
+    mainWindow?.webContents.send('focus-mode', focusMode);
+    mainWindow?.webContents.send('typewriter-mode', typewriterMode);
     handlePendingFile();
   });
 
@@ -298,22 +315,13 @@ function buildMenuTemplate() {
         { role: 'about' },
         {
           label: 'Check for Updates...',
-          click: () => {
-            const version = app.getVersion();
-            dialog.showMessageBox(mainWindow, {
-              type: 'info',
-              title: 'Check for Updates',
-              message: `You're running Stoodio MD v${version}`,
-              detail: 'Automatic update checking will be available in a future release.',
-              buttons: ['OK']
-            });
-          }
+          click: () => checkForUpdates()
         },
         { type: 'separator' },
         {
           label: 'Settings...',
           accelerator: 'CmdOrCtrl+,',
-          enabled: false
+          click: () => mainWindow?.webContents.send('open-settings')
         },
         { type: 'separator' },
         { role: 'services' },
@@ -608,6 +616,38 @@ function buildMenuTemplate() {
           accelerator: 'CmdOrCtrl+\\',
           click: () => mainWindow?.webContents.send('toggle-sidebar')
         },
+        {
+          label: 'Word Count',
+          type: 'checkbox',
+          checked: showWordCount,
+          click: (menuItem) => {
+            showWordCount = menuItem.checked;
+            saveSettings();
+            mainWindow?.webContents.send('word-count-visibility', showWordCount);
+          }
+        },
+        {
+          label: 'Focus Mode',
+          accelerator: 'F8',
+          type: 'checkbox',
+          checked: focusMode,
+          click: (menuItem) => {
+            focusMode = menuItem.checked;
+            saveSettings();
+            mainWindow?.webContents.send('focus-mode', focusMode);
+          }
+        },
+        {
+          label: 'Typewriter Mode',
+          accelerator: 'F9',
+          type: 'checkbox',
+          checked: typewriterMode,
+          click: (menuItem) => {
+            typewriterMode = menuItem.checked;
+            saveSettings();
+            mainWindow?.webContents.send('typewriter-mode', typewriterMode);
+          }
+        },
         { type: 'separator' },
         { role: 'resetZoom' },
         { role: 'zoomIn' },
@@ -682,6 +722,79 @@ function buildMenuTemplate() {
       ]
     }
   ];
+}
+
+// Compare dotted version strings: positive if a > b, 0 if equal, negative if a < b
+function compareVersions(a, b) {
+  const pa = String(a).replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b).replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+async function checkForUpdates() {
+  const currentVersion = app.getVersion();
+
+  try {
+    const response = await net.fetch(LATEST_RELEASE_API, {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'Stoodio-MD'
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error(`GitHub API returned ${response.status}`);
+    }
+
+    const release = await response.json();
+    const latestVersion = String(release.tag_name || '').replace(/^v/, '');
+    if (!latestVersion) {
+      throw new Error('Latest release has no tag');
+    }
+
+    if (compareVersions(latestVersion, currentVersion) > 0) {
+      const result = await dialog.showMessageBox(mainWindow, {
+        type: 'info',
+        title: 'Update Available',
+        message: `Stoodio MD ${latestVersion} is available`,
+        detail: `You're running v${currentVersion}.\n\n${release.name || release.tag_name}`,
+        buttons: ['Download', 'Later'],
+        defaultId: 0,
+        cancelId: 1
+      });
+      if (result.response === 0) {
+        await shell.openExternal(release.html_url || RELEASES_URL);
+      }
+      return;
+    }
+
+    await dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'Check for Updates',
+      message: `You're up to date`,
+      detail: `Stoodio MD v${currentVersion} is the latest release.`,
+      buttons: ['OK']
+    });
+  } catch (err) {
+    console.error('Update check failed:', err);
+    const result = await dialog.showMessageBox(mainWindow, {
+      type: 'warning',
+      title: 'Check for Updates',
+      message: `Couldn't check for updates`,
+      detail: `You're running Stoodio MD v${currentVersion}.\n\nYou can check GitHub Releases manually.`,
+      buttons: ['Open Releases', 'OK'],
+      defaultId: 0,
+      cancelId: 1
+    });
+    if (result.response === 0) {
+      await shell.openExternal(RELEASES_URL);
+    }
+  }
 }
 
 // File operations
@@ -1279,6 +1392,31 @@ ipcMain.on('current-theme', (event, themeName) => {
   saveSettings();
   updateThemeMenu();
 });
+
+ipcMain.on('set-word-count-visibility', (event, visible) => {
+  showWordCount = Boolean(visible);
+  saveSettings();
+  updateThemeMenu();
+});
+
+ipcMain.on('set-focus-mode', (event, enabled) => {
+  focusMode = Boolean(enabled);
+  saveSettings();
+  updateThemeMenu();
+});
+
+ipcMain.on('set-typewriter-mode', (event, enabled) => {
+  typewriterMode = Boolean(enabled);
+  saveSettings();
+  updateThemeMenu();
+});
+
+ipcMain.handle('get-app-settings', () => ({
+  theme: currentTheme,
+  showWordCount,
+  focusMode,
+  typewriterMode
+}));
 
 // Show path hierarchy context menu (macOS-style Cmd+click on title)
 ipcMain.handle('show-path-menu', async (event, position) => {

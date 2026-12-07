@@ -19,6 +19,26 @@
   --font-body: Georgia, 'Times New Roman', Times, serif;
   --font-size-base: 17px;
   --line-height-base: 1.7;
+
+  /* Document */
+  --heading-color: #111111;
+  --link-color: #1a1a1a;
+  --code-block-bg: #ecece6;
+  --code-block-border: #d8d8d0;
+  --code-bg: rgba(0, 0, 0, 0.06);
+  --quote-bar: #1a1a1a;
+  --selection-bg: rgba(0, 0, 0, 0.12);
+
+  /* Syntax */
+  --syn-comment: #7a7a72;
+  --syn-keyword: #8a2b2b;
+  --syn-string: #2f5a2f;
+  --syn-number: #7a4a1a;
+  --syn-function: #2a3f6a;
+  --syn-type: #6a3a6a;
+  --syn-tag: #2a5a5a;
+  --syn-property: #2a3f6a;
+  --syn-punctuation: #5a5a52;
 }
 
 /* Font overrides */
@@ -39,57 +59,4 @@
 [data-theme="newsprint"] .milkdown li {
   font-size: 17px !important;
   line-height: 1.7 !important;
-}
-
-/* Heading borders */
-[data-theme="newsprint"] .milkdown h1,
-[data-theme="newsprint"] .milkdown h2 {
-  border-bottom: 1px solid #c0c0b8;
-}
-
-[data-theme="newsprint"] .milkdown h6 {
-  color: #6a6a6a;
-}
-
-/* Links */
-[data-theme="newsprint"] .milkdown a {
-  color: #1a1a1a;
-}
-
-/* Blockquotes */
-[data-theme="newsprint"] .milkdown blockquote {
-  border-left: 4px solid #c0c0b8;
-  color: #4a4a4a;
-}
-
-/* Code */
-[data-theme="newsprint"] .milkdown code {
-  background-color: #eaeae5;
-  border: 1px solid #c0c0b8;
-}
-
-[data-theme="newsprint"] .milkdown pre,
-[data-theme="newsprint"] .milkdown .md-fences {
-  background-color: #eaeae5;
-  border: 1px solid #c0c0b8;
-}
-
-/* Tables */
-[data-theme="newsprint"] .milkdown table tr {
-  border: 1px solid #c0c0b8;
-}
-
-[data-theme="newsprint"] .milkdown table tr:nth-child(2n),
-[data-theme="newsprint"] .milkdown thead {
-  background-color: #eaeae5;
-}
-
-[data-theme="newsprint"] .milkdown th,
-[data-theme="newsprint"] .milkdown td {
-  border: 1px solid #c0c0b8;
-}
-
-/* Horizontal rule */
-[data-theme="newsprint"] .milkdown hr {
-  background-color: #c0c0b8;
 }

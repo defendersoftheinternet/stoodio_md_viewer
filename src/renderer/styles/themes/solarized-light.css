@@ -19,6 +19,33 @@
   --font-body: 'Avenir Next', Avenir, 'Helvetica Neue', Helvetica, sans-serif;
   --font-size-base: 16px;
   --line-height-base: 1.6;
+
+  /* Document */
+  --heading-color: #586e75;
+  --inline-code-color: #cb4b16;
+  --code-block-bg: #f5efdc;
+  --code-block-border: #e6dfc8;
+  --code-bg: rgba(147, 161, 161, 0.18);
+  --quote-bar: #93a1a1;
+  --selection-bg: rgba(38, 139, 210, 0.2);
+
+  /* Syntax */
+  --syn-comment: #93a1a1;
+  --syn-keyword: #859900;
+  --syn-string: #2aa198;
+  --syn-number: #d33682;
+  --syn-function: #268bd2;
+  --syn-type: #b58900;
+  --syn-tag: #268bd2;
+  --syn-property: #cb4b16;
+  --syn-punctuation: #839496;
+
+  /* Callouts */
+  --callout-note: #268bd2;
+  --callout-tip: #859900;
+  --callout-important: #6c71c4;
+  --callout-warning: #b58900;
+  --callout-caution: #dc322f;
 }
 
 /* Font overrides */
@@ -33,58 +60,4 @@
 [data-theme="solarized-light"] .milkdown h5,
 [data-theme="solarized-light"] .milkdown h6 {
   font-family: 'Avenir Next', Avenir, 'Helvetica Neue', Helvetica, sans-serif !important;
-}
-
-/* Heading borders */
-[data-theme="solarized-light"] .milkdown h1,
-[data-theme="solarized-light"] .milkdown h2 {
-  border-bottom: 1px solid #d3cbb7;
-}
-
-[data-theme="solarized-light"] .milkdown h6 {
-  color: #93a1a1;
-}
-
-/* Links */
-[data-theme="solarized-light"] .milkdown a {
-  color: #268bd2;
-}
-
-/* Blockquotes */
-[data-theme="solarized-light"] .milkdown blockquote {
-  border-left: 4px solid #d3cbb7;
-  color: #839496;
-}
-
-/* Code */
-[data-theme="solarized-light"] .milkdown code {
-  background-color: #eee8d5;
-  border: 1px solid #d3cbb7;
-  color: #cb4b16;
-}
-
-[data-theme="solarized-light"] .milkdown pre,
-[data-theme="solarized-light"] .milkdown .md-fences {
-  background-color: #eee8d5;
-  border: 1px solid #d3cbb7;
-}
-
-/* Tables */
-[data-theme="solarized-light"] .milkdown table tr {
-  border: 1px solid #d3cbb7;
-}
-
-[data-theme="solarized-light"] .milkdown table tr:nth-child(2n),
-[data-theme="solarized-light"] .milkdown thead {
-  background-color: #eee8d5;
-}
-
-[data-theme="solarized-light"] .milkdown th,
-[data-theme="solarized-light"] .milkdown td {
-  border: 1px solid #d3cbb7;
-}
-
-/* Horizontal rule */
-[data-theme="solarized-light"] .milkdown hr {
-  background-color: #d3cbb7;
 }

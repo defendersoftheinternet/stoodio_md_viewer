@@ -19,6 +19,26 @@
   --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
   --font-size-base: 16px;
   --line-height-base: 1.6;
+
+  /* Document */
+  --heading-color: #e6edf3;
+  --inline-code-color: #e6edf3;
+  --code-block-bg: #161b22;
+  --code-block-border: #21262d;
+  --code-bg: rgba(110, 118, 129, 0.4);
+  --heading-rule: #21262d;
+  --selection-bg: rgba(56, 139, 253, 0.35);
+
+  /* Syntax */
+  --syn-comment: #8b949e;
+  --syn-keyword: #ff7b72;
+  --syn-string: #a5d6ff;
+  --syn-number: #79c0ff;
+  --syn-function: #d2a8ff;
+  --syn-type: #ffa657;
+  --syn-tag: #7ee787;
+  --syn-property: #79c0ff;
+  --syn-punctuation: #8b949e;
 }
 
 /* Font overrides */
@@ -33,59 +53,6 @@
 [data-theme="github-dark"] .milkdown h5,
 [data-theme="github-dark"] .milkdown h6 {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif !important;
-}
-
-/* Heading borders */
-[data-theme="github-dark"] .milkdown h1,
-[data-theme="github-dark"] .milkdown h2 {
-  border-bottom: 1px solid #30363d;
-}
-
-[data-theme="github-dark"] .milkdown h6 {
-  color: #8b949e;
-}
-
-/* Links */
-[data-theme="github-dark"] .milkdown a {
-  color: #58a6ff;
-}
-
-/* Blockquotes */
-[data-theme="github-dark"] .milkdown blockquote {
-  border-left: 4px solid #30363d;
-  color: #8b949e;
-}
-
-/* Code */
-[data-theme="github-dark"] .milkdown code {
-  background-color: #161b22;
-  border: 1px solid #30363d;
-}
-
-[data-theme="github-dark"] .milkdown pre,
-[data-theme="github-dark"] .milkdown .md-fences {
-  background-color: #161b22;
-  border: 1px solid #30363d;
-}
-
-/* Tables */
-[data-theme="github-dark"] .milkdown table tr {
-  border: 1px solid #30363d;
-}
-
-[data-theme="github-dark"] .milkdown table tr:nth-child(2n),
-[data-theme="github-dark"] .milkdown thead {
-  background-color: #161b22;
-}
-
-[data-theme="github-dark"] .milkdown th,
-[data-theme="github-dark"] .milkdown td {
-  border: 1px solid #30363d;
-}
-
-/* Horizontal rule */
-[data-theme="github-dark"] .milkdown hr {
-  background-color: #30363d;
 }
 
 /* Titlebar border adjustment for dark themes */

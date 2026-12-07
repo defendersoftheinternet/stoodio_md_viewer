@@ -19,6 +19,16 @@
   --font-body: Optima, Candara, 'Noto Sans', source-sans-pro, sans-serif;
   --font-size-base: 16px;
   --line-height-base: 1.6;
+
+  /* Document */
+  --link-color: #000000;
+  --code-block-bg: #f5f5f5;
+  --code-block-border: #e2e2e2;
+  --code-bg: rgba(0, 0, 0, 0.06);
+  --quote-bar: #000000;
+  --heading-rule: #000000;
+  --diagram-accent: #555555;
+  --selection-bg: rgba(0, 0, 0, 0.12);
 }
 
 /* Font overrides */
@@ -35,56 +45,7 @@
   font-family: Optima, Candara, 'Noto Sans', source-sans-pro, sans-serif !important;
 }
 
-/* Heading borders */
-[data-theme="gothic"] .milkdown h1,
-[data-theme="gothic"] .milkdown h2 {
-  border-bottom: 2px solid #000000;
-}
-
-[data-theme="gothic"] .milkdown h6 {
-  color: #555555;
-}
-
 /* Links */
-[data-theme="gothic"] .milkdown a {
-  color: #000000;
-  text-decoration: underline;
-}
-
-/* Blockquotes */
-[data-theme="gothic"] .milkdown blockquote {
-  border-left: 4px solid #000000;
-  color: #333333;
-}
-
-/* Code */
-[data-theme="gothic"] .milkdown code {
-  background-color: #f0f0f0;
-  border: 1px solid #cccccc;
-}
-
-[data-theme="gothic"] .milkdown pre,
-[data-theme="gothic"] .milkdown .md-fences {
-  background-color: #f0f0f0;
-  border: 1px solid #cccccc;
-}
-
-/* Tables */
-[data-theme="gothic"] .milkdown table tr {
-  border: 1px solid #000000;
-}
-
-[data-theme="gothic"] .milkdown table tr:nth-child(2n),
-[data-theme="gothic"] .milkdown thead {
-  background-color: #f0f0f0;
-}
-
-[data-theme="gothic"] .milkdown th,
-[data-theme="gothic"] .milkdown td {
-  border: 1px solid #000000;
-}
-
-/* Horizontal rule */
-[data-theme="gothic"] .milkdown hr {
-  background-color: #000000;
+[data-theme="gothic"] .milkdown .ProseMirror a {
+  text-decoration-color: currentColor;
 }

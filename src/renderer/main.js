@@ -27,6 +27,14 @@ import { toggleMark } from '@milkdown/prose/commands';
 import { editorViewCtx, parserCtx } from '@milkdown/core';
 import { Plugin, PluginKey, EditorState } from '@milkdown/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/prose/view';
+import { DOMSerializer } from '@milkdown/prose/model';
+import { EditorView as CodeMirrorView } from '@codemirror/view';
+import { stoodioCodeTheme } from './editor/code-theme.js';
+import { renderMermaidPreview, getMermaidSvg, prerenderMermaid } from './editor/mermaid-preview.js';
+import { calloutPlugin, calloutSerializerConfig, CALLOUT_RE, CALLOUT_TYPES } from './editor/callouts.js';
+import '@fontsource/open-sans/latin-400.css';
+import '@fontsource/open-sans/latin-600.css';
+import '@fontsource/open-sans/latin-700.css';
 import '@milkdown/crepe/theme/common/style.css';
 import '@milkdown/crepe/theme/frame.css';
 import './styles/core.css';
@@ -259,6 +267,117 @@ const findHighlightPlugin = $prose(() => new Plugin({
   }
 }));
 
+// Focus + Typewriter writing modes
+let focusModeEnabled = false;
+let typewriterModeEnabled = false;
+let typewriterScrollRaf = null;
+const writingModesPluginKey = new PluginKey('STOODIO_WRITING_MODES');
+
+function scrollCursorToCenter(view) {
+  if (!typewriterModeEnabled || isSourceMode || !view) return;
+
+  const container = document.querySelector('.editor-container');
+  if (!container) return;
+
+  let coords;
+  try {
+    coords = view.coordsAtPos(view.state.selection.head);
+  } catch {
+    return;
+  }
+  if (!coords) return;
+
+  const containerRect = container.getBoundingClientRect();
+  const cursorMid = (coords.top + coords.bottom) / 2;
+  const targetMid = containerRect.top + containerRect.height / 2;
+  const delta = cursorMid - targetMid;
+  if (Math.abs(delta) < 1) return;
+  container.scrollTop += delta;
+}
+
+function scheduleTypewriterScroll(view) {
+  if (!typewriterModeEnabled) return;
+  if (typewriterScrollRaf) cancelAnimationFrame(typewriterScrollRaf);
+  typewriterScrollRaf = requestAnimationFrame(() => {
+    typewriterScrollRaf = null;
+    scrollCursorToCenter(view);
+  });
+}
+
+function dispatchWritingModeMeta(meta) {
+  withEditorView((view) => {
+    view.dispatch(view.state.tr.setMeta(writingModesPluginKey, meta));
+  });
+}
+
+const writingModesPlugin = $prose(() => new Plugin({
+  key: writingModesPluginKey,
+  state: {
+    init: () => ({ focus: focusModeEnabled, typewriter: typewriterModeEnabled }),
+    apply(tr, value) {
+      const meta = tr.getMeta(writingModesPluginKey);
+      if (!meta) return value;
+      return {
+        focus: typeof meta.focus === 'boolean' ? meta.focus : value.focus,
+        typewriter: typeof meta.typewriter === 'boolean' ? meta.typewriter : value.typewriter
+      };
+    }
+  },
+  props: {
+    decorations(state) {
+      const mode = writingModesPluginKey.getState(state);
+      if (!mode?.focus) return null;
+
+      const { $from } = state.selection;
+      if ($from.depth < 1) return null;
+
+      // Top-level block containing the cursor (paragraph, heading, list, etc.)
+      const from = $from.before(1);
+      const to = $from.after(1);
+      return DecorationSet.create(state.doc, [
+        Decoration.node(from, to, { class: 'focus-active' })
+      ]);
+    }
+  },
+  view(editorView) {
+    scheduleTypewriterScroll(editorView);
+    return {
+      update(view, prevState) {
+        const selectionChanged = !prevState.selection.eq(view.state.selection);
+        const docChanged = !prevState.doc.eq(view.state.doc);
+        if (selectionChanged || docChanged) {
+          scheduleTypewriterScroll(view);
+        }
+      }
+    };
+  }
+}));
+
+function setFocusModeEnabled(enabled, persistToMain = false) {
+  focusModeEnabled = Boolean(enabled);
+  document.body.classList.toggle('focus-mode', focusModeEnabled);
+  const checkbox = document.getElementById('settings-focus-mode');
+  if (checkbox) checkbox.checked = focusModeEnabled;
+  dispatchWritingModeMeta({ focus: focusModeEnabled });
+  if (persistToMain && window.electronAPI?.setFocusMode) {
+    window.electronAPI.setFocusMode(focusModeEnabled);
+  }
+}
+
+function setTypewriterModeEnabled(enabled, persistToMain = false) {
+  typewriterModeEnabled = Boolean(enabled);
+  document.body.classList.toggle('typewriter-mode', typewriterModeEnabled);
+  const checkbox = document.getElementById('settings-typewriter-mode');
+  if (checkbox) checkbox.checked = typewriterModeEnabled;
+  dispatchWritingModeMeta({ typewriter: typewriterModeEnabled });
+  withEditorView((view) => {
+    requestAnimationFrame(() => scheduleTypewriterScroll(view));
+  });
+  if (persistToMain && window.electronAPI?.setTypewriterMode) {
+    window.electronAPI.setTypewriterMode(typewriterModeEnabled);
+  }
+}
+
 // Welcome document, shown only on the very first launch.
 // New documents otherwise start empty (with an editor placeholder).
 const welcomeContent = `# Welcome to Stoodio MD
@@ -394,10 +513,12 @@ function setEditorContent(markdown) {
     }
     if (!doc) return false;
 
-    view.updateState(EditorState.create({
-      doc,
-      plugins: view.state.plugins
-    }));
+    // Let appendTransaction plugins (e.g. Crepe's trailing paragraph after a
+    // final code block) settle now, outside undo history, so the first
+    // keystroke or click doesn't register as an edit to the freshly loaded file.
+    const fresh = EditorState.create({ doc, plugins: view.state.plugins });
+    const { state } = fresh.applyTransaction(fresh.tr.setMeta('addToHistory', false));
+    view.updateState(state);
     return true;
   });
   return ok === true;
@@ -448,6 +569,7 @@ async function switchTab(tabId) {
     // documents keep their chosen name in the title bar)
     updateFilename(newTab.path || newTab.name);
     renderTabs();
+    updateWordCount();
 
     // Notify main process of active tab change
     if (window.electronAPI?.setActiveTabInfo) {
@@ -715,6 +837,83 @@ const tableCommands = {
   deleteSelected: () => callCommand(deleteSelectedCellsCommand.key)
 };
 
+// ============================================
+// Diagrams (mermaid code blocks)
+// ============================================
+
+function isMermaidLanguage(language) {
+  return (language || '').trim().toLowerCase() === 'mermaid';
+}
+
+function collectMermaidSources(doc) {
+  const sources = [];
+  doc.descendants((node) => {
+    if (node.type.name === 'code_block' && isMermaidLanguage(node.attrs.language)) {
+      sources.push(node.textContent);
+    }
+  });
+  return sources;
+}
+
+// Code block previews only re-render when their text changes, so after a theme
+// switch we pre-render diagrams in the new colors, then ask ProseMirror to
+// rebuild its node views. No transaction is dispatched, so the document isn't
+// marked as modified and undo history is untouched.
+let diagramRefreshToken = 0;
+async function refreshDiagramsForTheme() {
+  if (!crepe) return;
+  let view = null;
+  crepe.editor.action((ctx) => { view = ctx.get(editorViewCtx); });
+  if (!view) return;
+
+  const sources = collectMermaidSources(view.state.doc);
+  if (sources.length === 0) return;
+
+  const token = ++diagramRefreshToken;
+  await prerenderMermaid(sources);
+  if (token !== diagramRefreshToken || view.isDestroyed) return;
+
+  // A changed nodeViews prop forces ProseMirror to redraw the document.
+  view.setProps({
+    nodeViews: { ...view.props.nodeViews, __stoodioRedraw: () => ({ dom: document.createElement('span') }) }
+  });
+}
+
+// Clicking a rendered diagram opens its source for editing.
+function setupDiagramEditing() {
+  const editorEl = document.getElementById('editor');
+  if (!editorEl) return;
+
+  editorEl.addEventListener('mousedown', (e) => {
+    const preview = e.target.closest('.milkdown-code-block .preview');
+    if (!preview) return;
+    const block = preview.closest('.milkdown-code-block');
+    if (!block?.querySelector('.codemirror-host.hidden')) return;
+
+    e.preventDefault();
+    block.classList.add('is-editing');
+    const cm = CodeMirrorView.findFromDOM(block.querySelector('.cm-editor'));
+    if (cm) {
+      cm.focus();
+      cm.dispatch({ selection: { anchor: cm.state.doc.length } });
+    }
+  });
+
+  editorEl.addEventListener('focusout', (e) => {
+    const block = e.target.closest?.('.milkdown-code-block.is-editing');
+    if (block && !block.contains(e.relatedTarget)) {
+      block.classList.remove('is-editing');
+    }
+  });
+}
+
+function isTrailingParagraphOnly(doc, prevDoc) {
+  if (!prevDoc || doc.childCount !== prevDoc.childCount + 1) return false;
+  const last = doc.lastChild;
+  if (last.type.name !== 'paragraph' || last.content.size > 0) return false;
+  return doc.content.cut(0, doc.content.size - last.nodeSize).eq(prevDoc.content);
+}
+
 // Initialize the editor
 async function initEditor(content = '') {
   console.log('Initializing editor...');
@@ -743,6 +942,14 @@ async function initEditor(content = '') {
         [CrepeFeature.Placeholder]: {
           text: 'Start writing, or type / for commands',
           mode: 'doc'
+        },
+        [CrepeFeature.CodeMirror]: {
+          theme: stoodioCodeTheme,
+          // Diagrams show rendered; the source appears while you edit it
+          previewOnlyByDefault: true,
+          previewLabel: 'Preview',
+          renderPreview: (language, content, apply) =>
+            isMermaidLanguage(language) ? renderMermaidPreview(content, apply) : null
         }
       }
     });
@@ -752,6 +959,9 @@ async function initEditor(content = '') {
     crepe.editor.use(underlineSchema).use(toggleUnderlineCommand);
     crepe.editor.use(clipboardImagePlugin);
     crepe.editor.use(findHighlightPlugin);
+    crepe.editor.use(writingModesPlugin);
+    crepe.editor.use(calloutPlugin);
+    crepe.editor.config(calloutSerializerConfig);
 
     // A new editor means new schema/plugin instances — editor states
     // captured against the old editor can't be reused
@@ -760,18 +970,25 @@ async function initEditor(content = '') {
     // Listen for updates
     crepe.on((listener) => {
       listener.updated((ctx, doc, prevDoc) => {
+        // Crepe appends an empty paragraph after a final code block or
+        // table; that isn't an edit and shouldn't flag the document.
+        if (isTrailingParagraphOnly(doc, prevDoc)) return;
         markTabModified();
         if (window.electronAPI) {
           window.electronAPI.documentModified();
         }
         updateOutline();
+        updateWordCount();
       });
     });
 
     await crepe.create();
 
     // Initial outline
-    setTimeout(updateOutline, 100);
+    setTimeout(() => {
+      updateOutline();
+      updateWordCount();
+    }, 100);
 
     console.log('Editor initialized successfully');
   } catch (error) {
@@ -893,10 +1110,18 @@ function resolveTheme(choice) {
 
 function setTheme(themeName) {
   currentTheme = themeName;
-  document.documentElement.setAttribute('data-theme', resolveTheme(themeName));
+  const resolved = resolveTheme(themeName);
+  const changed = document.documentElement.getAttribute('data-theme') !== resolved;
+  document.documentElement.setAttribute('data-theme', resolved);
+  if (changed) refreshDiagramsForTheme();
 
   // Save the choice to localStorage for persistence
   localStorage.setItem('stoodio-theme', themeName);
+
+  const themeSelect = document.getElementById('settings-theme');
+  if (themeSelect && themeSelect.value !== themeName) {
+    themeSelect.value = themeName;
+  }
 }
 
 // Re-resolve when the macOS appearance changes while following the system
@@ -908,6 +1133,106 @@ function loadSavedTheme() {
   const savedTheme = localStorage.getItem('stoodio-theme') || SYSTEM_THEME;
   setTheme(savedTheme);
   return savedTheme;
+}
+
+// Word count
+let wordCountVisible = true;
+
+function countWordsAndChars(text) {
+  const normalized = (text || '').replace(/\s+/g, ' ').trim();
+  const words = normalized ? normalized.split(' ').length : 0;
+  const characters = (text || '').length;
+  return { words, characters };
+}
+
+function updateWordCount() {
+  const el = document.getElementById('word-count');
+  if (!el) return;
+
+  if (!wordCountVisible) {
+    el.hidden = true;
+    return;
+  }
+
+  const { words, characters } = countWordsAndChars(getMarkdown());
+  el.hidden = false;
+  el.textContent = words === 1 ? `1 word` : `${words} words`;
+  el.title = `${words.toLocaleString()} words · ${characters.toLocaleString()} characters`;
+}
+
+function setWordCountVisible(visible, persistToMain = false) {
+  wordCountVisible = Boolean(visible);
+  const checkbox = document.getElementById('settings-word-count');
+  if (checkbox) checkbox.checked = wordCountVisible;
+  updateWordCount();
+  if (persistToMain && window.electronAPI?.setWordCountVisibility) {
+    window.electronAPI.setWordCountVisibility(wordCountVisible);
+  }
+}
+
+// Settings overlay
+let isSettingsOpen = false;
+
+function openSettings() {
+  const overlay = document.getElementById('settings-overlay');
+  if (!overlay) return;
+
+  const themeSelect = document.getElementById('settings-theme');
+  const wordCountCheckbox = document.getElementById('settings-word-count');
+  const focusCheckbox = document.getElementById('settings-focus-mode');
+  const typewriterCheckbox = document.getElementById('settings-typewriter-mode');
+  if (themeSelect) themeSelect.value = currentTheme;
+  if (wordCountCheckbox) wordCountCheckbox.checked = wordCountVisible;
+  if (focusCheckbox) focusCheckbox.checked = focusModeEnabled;
+  if (typewriterCheckbox) typewriterCheckbox.checked = typewriterModeEnabled;
+
+  overlay.hidden = false;
+  isSettingsOpen = true;
+  themeSelect?.focus();
+}
+
+function closeSettings() {
+  const overlay = document.getElementById('settings-overlay');
+  if (!overlay) return;
+  overlay.hidden = true;
+  isSettingsOpen = false;
+}
+
+function setupSettingsUI() {
+  const overlay = document.getElementById('settings-overlay');
+  const themeSelect = document.getElementById('settings-theme');
+  const wordCountCheckbox = document.getElementById('settings-word-count');
+  const focusCheckbox = document.getElementById('settings-focus-mode');
+  const typewriterCheckbox = document.getElementById('settings-typewriter-mode');
+
+  overlay?.querySelectorAll('[data-settings-close]').forEach((el) => {
+    el.addEventListener('click', () => closeSettings());
+  });
+
+  themeSelect?.addEventListener('change', () => {
+    const nextTheme = themeSelect.value;
+    setTheme(nextTheme);
+    window.electronAPI?.sendCurrentTheme?.(nextTheme);
+  });
+
+  wordCountCheckbox?.addEventListener('change', () => {
+    setWordCountVisible(wordCountCheckbox.checked, true);
+  });
+
+  focusCheckbox?.addEventListener('change', () => {
+    setFocusModeEnabled(focusCheckbox.checked, true);
+  });
+
+  typewriterCheckbox?.addEventListener('change', () => {
+    setTypewriterModeEnabled(typewriterCheckbox.checked, true);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && isSettingsOpen) {
+      closeSettings();
+      e.preventDefault();
+    }
+  });
 }
 
 // Sidebar tab switching
@@ -1131,6 +1456,7 @@ function toggleSourceMode(enable) {
     sourceEl.addEventListener('input', () => {
       markTabModified();
       if (window.electronAPI) window.electronAPI.documentModified();
+      updateWordCount();
     });
 
     // Insert after editor
@@ -1142,6 +1468,7 @@ function toggleSourceMode(enable) {
     // Switching to source mode
     const content = crepe ? crepe.getMarkdown() : currentContent;
     sourceEl.value = content;
+    updateWordCount();
 
     if (crepe) {
       editorEl.style.display = 'none';
@@ -1160,67 +1487,143 @@ function toggleSourceMode(enable) {
 }
 
 // Generate HTML for export
-function generateExportHTML() {
-  const editorEl = document.querySelector('.milkdown .ProseMirror');
-  if (!editorEl) return '';
+// Build clean, standalone HTML from the document model (not the live editor
+// DOM, which is full of CodeMirror and toolbar markup).
+async function buildExportBody() {
+  let view = null;
+  crepe?.editor.action((ctx) => { view = ctx.get(editorViewCtx); });
+  if (!view) return '';
 
-  const contentHTML = editorEl.innerHTML;
+  const container = document.createElement('div');
+  container.appendChild(DOMSerializer.fromSchema(view.state.schema).serializeFragment(view.state.doc.content));
 
-  // Get computed styles from current theme
-  const computedStyles = getComputedStyle(document.documentElement);
+  // Code blocks: mermaid → rendered SVG, everything else → plain pre/code
+  for (const pre of [...container.querySelectorAll('pre')]) {
+    const language = pre.getAttribute('data-language') || '';
+    if (isMermaidLanguage(language)) {
+      const figure = document.createElement('figure');
+      figure.className = 'diagram';
+      figure.innerHTML = await getMermaidSvg(pre.textContent);
+      pre.replaceWith(figure);
+    } else if (language) {
+      pre.querySelector('code')?.classList.add(`language-${language}`);
+    }
+  }
 
-  // Build inline CSS
+  // GitHub alert callouts
+  for (const quote of container.querySelectorAll('blockquote')) {
+    const firstText = quote.querySelector(':scope > p')?.firstChild;
+    if (firstText?.nodeType !== Node.TEXT_NODE) continue;
+    const match = CALLOUT_RE.exec(firstText.textContent);
+    if (!match) continue;
+    const type = match[1].toLowerCase();
+    firstText.textContent = firstText.textContent.slice(match[0].length);
+    if (firstText.nextSibling?.nodeName === 'BR' && !firstText.textContent) firstText.nextSibling.remove();
+    quote.classList.add('callout', `callout-${type}`);
+    const title = document.createElement('p');
+    title.className = 'callout-title';
+    title.textContent = CALLOUT_TYPES[type];
+    quote.prepend(title);
+  }
+
+  // Task list items → checkboxes
+  for (const li of container.querySelectorAll('li[data-item-type="task"]')) {
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.disabled = true;
+    box.checked = li.getAttribute('data-checked') === 'true';
+    li.classList.add('task');
+    li.prepend(box);
+  }
+
+  // Images: drop editor-only attributes
+  for (const img of container.querySelectorAll('img')) {
+    ['ratio', 'caption', 'data-type'].forEach((attr) => img.removeAttribute(attr));
+  }
+
+  return container.innerHTML;
+}
+
+async function generateExportHTML() {
+  const contentHTML = await buildExportBody();
+  const css = getComputedStyle(document.documentElement);
+  const v = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+
   const themeCSS = `
+    :root { color-scheme: ${v('--color-scheme', 'light')}; }
     body {
-      font-family: ${computedStyles.getPropertyValue('--font-body') || '-apple-system, BlinkMacSystemFont, sans-serif'};
-      font-size: ${computedStyles.getPropertyValue('--font-size-base') || '16px'};
-      line-height: ${computedStyles.getPropertyValue('--line-height-base') || '1.6'};
-      color: ${computedStyles.getPropertyValue('--text-primary') || '#333'};
-      background: ${computedStyles.getPropertyValue('--bg-primary') || '#fff'};
-      max-width: 860px;
+      font-family: ${v('--font-body', '-apple-system, BlinkMacSystemFont, sans-serif')};
+      font-size: ${v('--font-size-base', '16px')};
+      line-height: ${v('--line-height-base', '1.6')};
+      color: ${v('--text-primary', '#333')};
+      background: ${v('--bg-primary', '#fff')};
+      max-width: 720px;
       margin: 0 auto;
-      padding: 40px;
+      padding: 64px 32px 96px;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
     }
     h1, h2, h3, h4, h5, h6 {
-      font-weight: bold;
-      margin: 1.5em 0 0.5em 0;
-      color: ${computedStyles.getPropertyValue('--text-primary') || '#333'};
+      color: ${v('--heading-color', v('--text-primary', '#333'))};
+      font-weight: 650;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+      margin: 1.8em 0 0.6em;
     }
-    h1 { font-size: 2.25em; border-bottom: 1px solid ${computedStyles.getPropertyValue('--border-color') || '#eee'}; padding-bottom: 0.3em; }
-    h2 { font-size: 1.75em; border-bottom: 1px solid ${computedStyles.getPropertyValue('--border-color') || '#eee'}; padding-bottom: 0.3em; }
-    h3 { font-size: 1.5em; }
-    h4 { font-size: 1.25em; }
-    a { color: ${computedStyles.getPropertyValue('--accent-color') || '#4183C4'}; text-decoration: none; }
-    a:hover { text-decoration: underline; }
+    body > :first-child { margin-top: 0; }
+    h1 { font-size: 2.1em; letter-spacing: -0.025em; padding-bottom: 0.25em; border-bottom: 1px solid ${v('--border-color', '#eee')}; }
+    h2 { font-size: 1.55em; letter-spacing: -0.02em; padding-bottom: 0.25em; border-bottom: 1px solid ${v('--border-color', '#eee')}; }
+    h3 { font-size: 1.25em; }
+    h4 { font-size: 1.05em; }
+    h5, h6 { font-size: 0.95em; }
+    h6 { color: ${v('--text-secondary', '#777')}; }
+    p, ul, ol, blockquote, table, pre, figure { margin: 0 0 1em; }
+    a { color: ${v('--link-color', v('--accent-color', '#4183C4'))}; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+    strong { font-weight: 650; }
     code {
-      background: ${computedStyles.getPropertyValue('--code-bg') || '#f3f4f4'};
-      padding: 2px 4px;
-      border-radius: 3px;
-      font-family: ${computedStyles.getPropertyValue('--font-mono') || 'monospace'};
+      font-family: ${v('--font-mono', 'ui-monospace, Menlo, monospace')};
+      font-size: 0.86em;
+      background: ${v('--code-bg', '#f3f4f4')};
+      color: ${v('--inline-code-color', 'inherit')};
+      padding: 0.15em 0.4em;
+      border-radius: 5px;
     }
     pre {
-      background: ${computedStyles.getPropertyValue('--bg-secondary') || '#f6f8fa'};
-      padding: 16px;
-      border-radius: 6px;
+      background: ${v('--code-block-bg', v('--bg-secondary', '#f6f8fa'))};
+      border: 1px solid ${v('--border-color', '#eee')};
+      padding: 16px 20px;
+      border-radius: 10px;
       overflow-x: auto;
+      line-height: 1.55;
     }
-    pre code { background: none; padding: 0; }
+    pre code { background: none; padding: 0; color: inherit; font-size: 0.85em; }
     blockquote {
-      border-left: 4px solid ${computedStyles.getPropertyValue('--border-color-strong') || '#ddd'};
-      padding-left: 16px;
-      margin: 1em 0;
-      color: ${computedStyles.getPropertyValue('--text-secondary') || '#666'};
+      border-left: 3px solid ${v('--quote-bar', v('--border-color-strong', '#ddd'))};
+      padding: 0 0 0 1.1em;
+      color: ${v('--text-secondary', '#666')};
     }
-    table { border-collapse: collapse; width: 100%; margin: 1em 0; }
-    th, td {
-      border: 1px solid ${computedStyles.getPropertyValue('--border-color-strong') || '#ddd'};
-      padding: 8px 12px;
-    }
-    th { background: ${computedStyles.getPropertyValue('--bg-secondary') || '#f6f8fa'}; }
-    hr { border: none; height: 2px; background: ${computedStyles.getPropertyValue('--border-color') || '#eee'}; margin: 2em 0; }
-    ul, ol { padding-left: 2em; }
-    li { margin: 0.25em 0; }
-    img { max-width: 100%; height: auto; }
+    blockquote > :last-child { margin-bottom: 0; }
+    blockquote.callout { color: inherit; padding: 0.8em 1em 0.8em 1.1em; border-radius: 0 8px 8px 0; border-left-color: var(--c); background: color-mix(in srgb, var(--c) 8%, transparent); }
+    .callout-title { color: var(--c); font-weight: 650; margin-bottom: 0.35em; }
+    .callout-note { --c: ${v('--callout-note', '#0969da')}; }
+    .callout-tip { --c: ${v('--callout-tip', '#1a7f37')}; }
+    .callout-important { --c: ${v('--callout-important', '#8250df')}; }
+    .callout-warning { --c: ${v('--callout-warning', '#9a6700')}; }
+    .callout-caution { --c: ${v('--callout-caution', '#cf222e')}; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.95em; font-variant-numeric: tabular-nums; }
+    th, td { border-bottom: 1px solid ${v('--border-color', '#eee')}; padding: 0.55em 0.9em; text-align: left; }
+    th { font-weight: 650; border-bottom: 2px solid ${v('--border-color-strong', '#ddd')}; }
+    hr { border: none; height: 1px; background: ${v('--border-color-strong', '#ddd')}; margin: 2.5em 0; }
+    ul, ol { padding-left: 1.6em; }
+    li { margin: 0.3em 0; }
+    li.task { list-style: none; margin-left: -1.4em; }
+    li.task > input { margin: 0 0.5em 0 0; vertical-align: -0.1em; }
+    li > p { margin: 0; }
+    img { max-width: 100%; height: auto; border-radius: 8px; }
+    figure.diagram { text-align: center; }
+    figure.diagram svg { max-width: 100%; height: auto; }
+    @media print { body { padding: 0; max-width: none; } pre, figure, table, blockquote { break-inside: avoid; } }
   `;
 
   const fileName = document.getElementById('filename')?.textContent || 'Untitled';
@@ -1531,9 +1934,49 @@ function setupElectronListeners() {
     setTheme(themeName);
   });
 
-  // Send current theme to main process on load
-  const savedTheme = loadSavedTheme();
-  window.electronAPI.sendCurrentTheme?.(savedTheme);
+  // Settings
+  window.electronAPI.onOpenSettings?.(() => {
+    openSettings();
+  });
+
+  window.electronAPI.onWordCountVisibility?.((visible) => {
+    setWordCountVisible(visible, false);
+  });
+
+  window.electronAPI.onFocusMode?.((enabled) => {
+    setFocusModeEnabled(enabled, false);
+  });
+
+  window.electronAPI.onTypewriterMode?.((enabled) => {
+    setTypewriterModeEnabled(enabled, false);
+  });
+
+  // Main-process settings.json is the source of truth in Electron
+  if (window.electronAPI.getAppSettings) {
+    window.electronAPI.getAppSettings().then((settings) => {
+      if (settings?.theme) {
+        setTheme(settings.theme);
+      } else {
+        loadSavedTheme();
+      }
+      if (typeof settings?.showWordCount === 'boolean') {
+        setWordCountVisible(settings.showWordCount, false);
+      }
+      if (typeof settings?.focusMode === 'boolean') {
+        setFocusModeEnabled(settings.focusMode, false);
+      }
+      if (typeof settings?.typewriterMode === 'boolean') {
+        setTypewriterModeEnabled(settings.typewriterMode, false);
+      }
+      window.electronAPI.sendCurrentTheme?.(currentTheme);
+    }).catch(() => {
+      const savedTheme = loadSavedTheme();
+      window.electronAPI.sendCurrentTheme?.(savedTheme);
+    });
+  } else {
+    const savedTheme = loadSavedTheme();
+    window.electronAPI.sendCurrentTheme?.(savedTheme);
+  }
 
   // Fullscreen: traffic lights hide, so the tab bar reclaims their space
   window.electronAPI.onFullScreenChange?.((isFullScreen) => {
@@ -1612,8 +2055,9 @@ function setupElectronListeners() {
   });
 
   // Export - generate HTML
-  window.electronAPI.onRequestHtmlExport?.(() => {
-    const html = generateExportHTML();
+  window.electronAPI.onRequestHtmlExport?.(async () => {
+    if (isSourceMode) toggleSourceMode(false);
+    const html = await generateExportHTML();
     window.electronAPI.sendHtmlExport(html);
   });
 
@@ -1724,6 +2168,9 @@ async function togglePopover(e) {
 
 // DOM event listeners
 document.addEventListener('DOMContentLoaded', () => {
+  setupSettingsUI();
+  setupDiagramEditing();
+
   // Sidebar tab switching
   document.querySelectorAll('.sidebar-tab').forEach(tab => {
     tab.addEventListener('click', () => {

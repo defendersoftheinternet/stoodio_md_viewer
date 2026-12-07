@@ -1,7 +1,7 @@
 {
   "name": "stoodio-md-viewer",
   "productName": "Stoodio MD",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "A beautiful markdown editor with live preview",
   "author": {
     "name": "Stoodio",
@@ -116,6 +116,11 @@
     "vite": "^6.0.0"
   },
   "dependencies": {
-    "@milkdown/crepe": "^7.6.0"
+    "@codemirror/language": "^6.11.3",
+    "@codemirror/view": "^6.39.4",
+    "@fontsource/open-sans": "^5.2.7",
+    "@lezer/highlight": "^1.2.3",
+    "@milkdown/crepe": "^7.6.0",
+    "mermaid": "^12.4.1"
   }
 }

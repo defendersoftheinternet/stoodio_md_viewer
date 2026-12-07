@@ -4,10 +4,14 @@
 const { _electron: electron } = require('playwright-core');
 const assert = require('node:assert');
 const path = require('node:path');
+const os = require('node:os');
+const fs = require('node:fs');
 
 (async () => {
+  // Throwaway profile so the test never touches the user's real settings
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'stoodio-smoke-'));
   const app = await electron.launch({
-    args: ['.'],
+    args: ['.', `--user-data-dir=${userDataDir}`],
     cwd: path.join(__dirname, '..')
   });
   const win = await app.firstWindow();
@@ -82,6 +86,34 @@ const path = require('node:path');
   text = await editor.innerText();
   assert(text.includes('second document'), `replace all is undoable, got: ${text}`);
   console.log('PASS: replace all applies and undoes as one step');
+
+  // --- Mermaid diagrams render, callouts decorate, and both round-trip
+  const send = (channel, arg) => app.evaluate(
+    ({ BrowserWindow }, [channel, arg]) => BrowserWindow.getAllWindows()[0].webContents.send(channel, arg),
+    [channel, arg]
+  );
+  const richDoc = [
+    '# Diagrams', '',
+    '> [!WARNING]', '> Careful now.', '',
+    '```mermaid', 'flowchart LR', '  A --> B', '```', ''
+  ].join('\n');
+  await send('file-opened', { path: '/tmp/stoodio-smoke-diagram.md', content: richDoc, isNewRoot: false });
+  await win.waitForSelector('.mermaid-preview svg', { timeout: 15000 });
+  assert.strictEqual(await win.locator('blockquote.callout-warning').count(), 1, 'callout decorated');
+  assert.strictEqual(await win.locator('.tab.active.modified').count(), 0, 'opening does not mark modified');
+
+  await send('theme-change', 'github-dark');
+  await win.waitForTimeout(1500);
+  assert.strictEqual(await win.locator('.mermaid-preview svg').count(), 1, 'diagram survives theme change');
+  assert.strictEqual(await win.locator('.tab.active.modified').count(), 0, 'theme change does not mark modified');
+
+  await send('toggle-source', true);
+  await win.waitForTimeout(400);
+  const source = await win.locator('#source-area').inputValue();
+  assert(source.includes('> [!WARNING]'), `callout marker kept literal, got: ${source}`);
+  assert(source.includes('```mermaid'), 'mermaid fence preserved');
+  await send('toggle-source', false);
+  console.log('PASS: mermaid renders, callouts decorate, both round-trip');
 
   console.log('ALL SMOKE TESTS PASSED');
   // The app prompts to save the modified test tabs on a normal close,

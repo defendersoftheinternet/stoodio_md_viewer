@@ -19,6 +19,27 @@
   --font-body: 'Avenir Next', Avenir, 'Helvetica Neue', Helvetica, sans-serif;
   --font-size-base: 16px;
   --line-height-base: 1.65;
+
+  /* Document */
+  --heading-color: #f2f2f2;
+  --inline-code-color: #e6c07b;
+  --code-block-bg: #222222;
+  --code-block-border: #2e2e2e;
+  --code-bg: rgba(255, 255, 255, 0.08);
+  --quote-bar: #4a4a4a;
+  --heading-rule: #2e2e2e;
+  --selection-bg: rgba(110, 181, 255, 0.3);
+
+  /* Syntax */
+  --syn-comment: #7f848e;
+  --syn-keyword: #c678dd;
+  --syn-string: #98c379;
+  --syn-number: #d19a66;
+  --syn-function: #61afef;
+  --syn-type: #e5c07b;
+  --syn-tag: #e06c75;
+  --syn-property: #56b6c2;
+  --syn-punctuation: #abb2bf;
 }
 
 /* Font overrides */
@@ -33,59 +54,6 @@
 [data-theme="night"] .milkdown h5,
 [data-theme="night"] .milkdown h6 {
   font-family: 'Avenir Next', Avenir, 'Helvetica Neue', Helvetica, sans-serif !important;
-}
-
-/* Heading borders */
-[data-theme="night"] .milkdown h1,
-[data-theme="night"] .milkdown h2 {
-  border-bottom: 1px solid #333333;
-}
-
-[data-theme="night"] .milkdown h6 {
-  color: #a0a0a0;
-}
-
-/* Links */
-[data-theme="night"] .milkdown a {
-  color: #6eb5ff;
-}
-
-/* Blockquotes */
-[data-theme="night"] .milkdown blockquote {
-  border-left: 4px solid #333333;
-  color: #a0a0a0;
-}
-
-/* Code */
-[data-theme="night"] .milkdown code {
-  background-color: #252525;
-  border: 1px solid #333333;
-}
-
-[data-theme="night"] .milkdown pre,
-[data-theme="night"] .milkdown .md-fences {
-  background-color: #252525;
-  border: 1px solid #333333;
-}
-
-/* Tables */
-[data-theme="night"] .milkdown table tr {
-  border: 1px solid #333333;
-}
-
-[data-theme="night"] .milkdown table tr:nth-child(2n),
-[data-theme="night"] .milkdown thead {
-  background-color: #252525;
-}
-
-[data-theme="night"] .milkdown th,
-[data-theme="night"] .milkdown td {
-  border: 1px solid #333333;
-}
-
-/* Horizontal rule */
-[data-theme="night"] .milkdown hr {
-  background-color: #333333;
 }
 
 /* Dark theme border adjustments */

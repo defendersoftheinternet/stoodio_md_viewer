@@ -19,6 +19,34 @@
   --font-body: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
   --font-size-base: 17px;
   --line-height-base: 1.7;
+
+  /* Document */
+  --heading-color: #4a3829;
+  --inline-code-color: #7a3e1d;
+  --code-block-bg: #efe6d2;
+  --code-block-border: #e2d6bf;
+  --code-bg: rgba(139, 90, 43, 0.1);
+  --quote-bar: #c9a77c;
+  --heading-rule: #e0d4bd;
+  --selection-bg: rgba(139, 90, 43, 0.2);
+
+  /* Syntax */
+  --syn-comment: #a08c76;
+  --syn-keyword: #a4452c;
+  --syn-string: #5f7a3a;
+  --syn-number: #9a5b13;
+  --syn-function: #7a4a8c;
+  --syn-type: #8b5a2b;
+  --syn-tag: #2f6f6a;
+  --syn-property: #3d6a8a;
+  --syn-punctuation: #8a7560;
+
+  /* Callouts */
+  --callout-note: #3d6a8a;
+  --callout-tip: #5f7a3a;
+  --callout-important: #7a4a8c;
+  --callout-warning: #9a6a13;
+  --callout-caution: #a4452c;
 }
 
 /* Font overrides */
@@ -39,57 +67,4 @@
 [data-theme="sepia"] .milkdown li {
   font-size: 17px !important;
   line-height: 1.7 !important;
-}
-
-/* Heading borders */
-[data-theme="sepia"] .milkdown h1,
-[data-theme="sepia"] .milkdown h2 {
-  border-bottom: 1px solid #d4c9b5;
-}
-
-[data-theme="sepia"] .milkdown h6 {
-  color: #998675;
-}
-
-/* Links */
-[data-theme="sepia"] .milkdown a {
-  color: #8b5a2b;
-}
-
-/* Blockquotes */
-[data-theme="sepia"] .milkdown blockquote {
-  border-left: 4px solid #d4c9b5;
-  color: #7a6652;
-}
-
-/* Code */
-[data-theme="sepia"] .milkdown code {
-  background-color: #ebe3d1;
-  border: 1px solid #d4c9b5;
-}
-
-[data-theme="sepia"] .milkdown pre,
-[data-theme="sepia"] .milkdown .md-fences {
-  background-color: #ebe3d1;
-  border: 1px solid #d4c9b5;
-}
-
-/* Tables */
-[data-theme="sepia"] .milkdown table tr {
-  border: 1px solid #d4c9b5;
-}
-
-[data-theme="sepia"] .milkdown table tr:nth-child(2n),
-[data-theme="sepia"] .milkdown thead {
-  background-color: #ebe3d1;
-}
-
-[data-theme="sepia"] .milkdown th,
-[data-theme="sepia"] .milkdown td {
-  border: 1px solid #d4c9b5;
-}
-
-/* Horizontal rule */
-[data-theme="sepia"] .milkdown hr {
-  background-color: #d4c9b5;
 }

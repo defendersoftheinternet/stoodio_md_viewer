@@ -54,12 +54,57 @@
     <!-- Tab Bar -->
     <div id="tab-bar" class="tab-bar">
       <div id="tabs-container" class="tabs-container"></div>
+      <div id="word-count" class="word-count" title="Words · Characters">0 words</div>
       <button id="new-tab-btn" class="new-tab-btn" title="New Tab (⌘N)">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="12" y1="5" x2="12" y2="19"></line>
           <line x1="5" y1="12" x2="19" y2="12"></line>
         </svg>
       </button>
+    </div>
+
+    <!-- Settings Overlay -->
+    <div id="settings-overlay" class="settings-overlay" hidden>
+      <div class="settings-backdrop" data-settings-close></div>
+      <div class="settings-panel" role="dialog" aria-labelledby="settings-title" aria-modal="true">
+        <div class="settings-header">
+          <h2 id="settings-title">Settings</h2>
+          <button type="button" class="settings-close" data-settings-close title="Close" aria-label="Close">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+        <div class="settings-body">
+          <div class="settings-row">
+            <label for="settings-theme">Theme</label>
+            <select id="settings-theme" class="settings-select">
+              <option value="system">Auto (Match System)</option>
+              <option value="github">GitHub</option>
+              <option value="github-dark">GitHub Dark</option>
+              <option value="sepia">Sepia</option>
+              <option value="newsprint">Newsprint</option>
+              <option value="gothic">Gothic</option>
+              <option value="solarized-light">Solarized Light</option>
+              <option value="night">Night</option>
+              <option value="dracula">Dracula</option>
+            </select>
+          </div>
+          <div class="settings-row">
+            <label for="settings-word-count">Show word count</label>
+            <input type="checkbox" id="settings-word-count" class="settings-checkbox">
+          </div>
+          <div class="settings-row">
+            <label for="settings-focus-mode">Focus mode</label>
+            <input type="checkbox" id="settings-focus-mode" class="settings-checkbox">
+          </div>
+          <div class="settings-row">
+            <label for="settings-typewriter-mode">Typewriter mode</label>
+            <input type="checkbox" id="settings-typewriter-mode" class="settings-checkbox">
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Find & Replace Panel -->
